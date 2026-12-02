@@ -46,6 +46,16 @@ for (const other of ["aidrive", "aidrive-hint"]) {
   console.log("  time (median):         ", ratio(out.agent.seconds_median, out[other].seconds_median));
 }
 
+console.log("\nper category (correct / runs, median tool calls, median cost): agent | aidrive | aidrive-hint");
+for (const cat of [...new Set(recs.map((r) => r.category ?? "named"))]) {
+  const cells = ["agent", "aidrive", "aidrive-hint"].map((c) => {
+    const rs = recs.filter((r) => (r.category ?? "named") === cat && r.cond === c);
+    if (!rs.length) return "-";
+    return `${rs.filter((r) => r.correct).length}/${rs.length} calls ${median(rs.map((r) => r.tool_calls))} $${median(rs.map((r) => r.cost_usd ?? 0)).toFixed(3)}`;
+  });
+  console.log(`  ${cat.padEnd(13)} ${cells.join(" | ")}`);
+}
+
 console.log("\nper task (median over runs): tool calls agent -> aidrive -> aidrive-hint");
 const tasks = [...new Set(recs.map((r) => r.task))].sort((a, b) => a - b);
 const med = (t, c, f) => median(recs.filter((r) => r.task === t && r.cond === c).map(f));

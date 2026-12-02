@@ -123,11 +123,17 @@ func TestEndToEndOverMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 1 || tools.Tools[0].Name != "find" {
-		t.Fatalf("tools: %+v", tools.Tools)
+	names := map[string]bool{}
+	for _, tl := range tools.Tools {
+		names[tl.Name] = true
+		if len(tl.Description) > 600 {
+			t.Errorf("tool %s description is %d characters; keep it short", tl.Name, len(tl.Description))
+		}
 	}
-	if len(tools.Tools[0].Description) > 600 {
-		t.Errorf("tool description is %d characters; keep it short", len(tools.Tools[0].Description))
+	for _, want := range []string{"find", "projects", "project_of", "recent", "overview"} {
+		if !names[want] {
+			t.Errorf("tool %s missing; have %v", want, names)
+		}
 	}
 	res, err := sess.CallTool(ctx, &mcp.CallToolParams{Name: "find", Arguments: map[string]any{"query": "main"}})
 	if err != nil {

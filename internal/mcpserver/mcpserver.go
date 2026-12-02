@@ -43,6 +43,7 @@ func New(st *store.Store) *mcp.Server {
 		text := Find(st, a, time.Now())
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
 	})
+	addProjectTools(s, st)
 	return s
 }
 

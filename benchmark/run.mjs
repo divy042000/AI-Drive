@@ -55,8 +55,17 @@ const conditions = {
     "--append-system-prompt",
     "To locate a file or folder by name anywhere on this computer, call the aidrive find tool (mcp__aidrive__find) first, before searching with Glob, Grep, Bash or PowerShell.",
   ],
+  // No shell and no search tools (like a chat app with no file-system server): Read only.
+  "noshell": ["--strict-mcp-config", "--allowedTools", "Read", "--disallowedTools", "Bash,Glob,Grep,Write,Edit,NotebookEdit"],
+  "noshell-aidrive": [
+    "--mcp-config", mcpConfig, "--strict-mcp-config",
+    "--allowedTools", "mcp__aidrive__find,Read",
+    "--disallowedTools", "Bash,Glob,Grep,Write,Edit,NotebookEdit",
+    "--append-system-prompt",
+    "To locate a file or folder by name anywhere on this computer, call the aidrive find tool (mcp__aidrive__find).",
+  ],
 };
-const wanted = (args.conditions ?? "agent,aidrive,aidrive-hint").split(",");
+const wanted =(args.conditions ?? "agent,aidrive,aidrive-hint").split(",");
 for (const k of Object.keys(conditions)) if (!wanted.includes(k)) delete conditions[k];
 
 function runClaude(prompt, condArgs) {
@@ -64,7 +73,7 @@ function runClaude(prompt, condArgs) {
     const started = Date.now();
     const child = spawn(
       claudeBin,
-      ["-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--max-turns", maxTurns, ...condArgs],
+      ["-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--max-turns", maxTurns, ...(args.model ? ["--model", args.model] : []), ...condArgs],
       { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
     );
     let buf = "";
@@ -114,9 +123,10 @@ for (let r = 1; r <= runs; r++) {
       const res = await runClaude(task.prompt + READ_ONLY_SUFFIX, conditions[cond]);
       const u = res.final?.usage ?? {};
       const answer = res.final?.result ?? "";
-      const correct = new RegExp(task.expect, "i").test(answer);
+      const must = task.expectAll ?? (task.expect ? [task.expect] : []);
+      const correct = must.every((p) => new RegExp(p, "i").test(answer)) && !(task.forbid && new RegExp(task.forbid, "i").test(answer));
       const rec = {
-        task: task.id, cond, run: r, correct,
+        task: task.id, category: task.category ?? "named", cond, run: r, correct,
         tool_calls: Object.values(res.toolCalls).reduce((a, b) => a + b, 0),
         tools: res.toolCalls,
         turns: res.final?.num_turns ?? null,

@@ -53,6 +53,8 @@ func main() {
 		err = cmdScan(args)
 	case "find":
 		err = cmdFind(args)
+	case "projects", "recent", "overview", "project-of":
+		err = cmdProjects(cmd, args)
 	case "status":
 		err = cmdStatus(args)
 	case "config":
