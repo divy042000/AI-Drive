@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: |
+          go build -o bin/aidrive.exe ./cmd/aidrive
+          go build -o bin/aidrive-mcp.exe ./cmd/aidrive-mcp
+      - name: Test
+        run: go test ./... -count=1
+      - name: Smoke test the command line
+        shell: pwsh
+        run: |
+          $env:AIDRIVE_HOME = Join-Path $env:RUNNER_TEMP "aidrive"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\tree\sub" | Out-Null
+          Set-Content "$env:RUNNER_TEMP\tree\sub\ci-smoke-file.txt" "x"
+          bin\aidrive.exe scan --root "$env:RUNNER_TEMP\tree" --quiet
+          $out = bin\aidrive.exe find ci-smoke-file
+          if ($out -notmatch 'ci-smoke-file.txt') { throw "find did not return the file: $out" }

@@ -1,0 +1,21 @@
+# build output
+/bin/
+*.exe
+*.test
+*.out
+
+# local index and logs
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# benchmark: tasks and raw runs contain your own file paths
+/benchmark/runs/
+/benchmark/*.local.*
+
+# editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

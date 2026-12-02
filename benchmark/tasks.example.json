@@ -1,0 +1,4 @@
+[
+  { "id": 1, "prompt": "Find the project folder named MyProject on this computer.", "expect": "MyProject" },
+  { "id": 2, "prompt": "Find last month's budget spreadsheet.", "expect": "budget.*\\.xlsx" }
+]
