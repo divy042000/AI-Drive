@@ -168,7 +168,9 @@ func (f *Follower) Poll() ([]string, error) {
 		in := make([]byte, 40)
 		binary.LittleEndian.PutUint64(in[0:], uint64(f.Next))
 		binary.LittleEndian.PutUint32(in[8:], interestingReasonMask)
-		binary.LittleEndian.PutUint32(in[12:], 1) // ReturnOnlyOnClose: one record per finished change
+		// ReturnOnlyOnClose is off on purpose: a rename's old-name record is never a close
+		// record, and without it the old path would stay in the index. Duplicates are merged below.
+		binary.LittleEndian.PutUint32(in[12:], 0)
 		binary.LittleEndian.PutUint64(in[24:], 0) // BytesToWaitFor = 0: return at once
 		binary.LittleEndian.PutUint64(in[32:], f.Data.ID)
 		var n uint32

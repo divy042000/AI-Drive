@@ -24,8 +24,14 @@ func TestLongPathExpandsShortNames(t *testing.T) {
 	if !strings.Contains(short, "~") {
 		t.Skip("8.3 names are disabled on this volume")
 	}
-	if got := LongPath(short); !strings.EqualFold(got, dir) {
-		t.Errorf("LongPath(%q) = %q, want %q", short, got, dir)
+	got := LongPath(short)
+	if strings.Contains(got, "~") {
+		t.Errorf("LongPath(%q) = %q still has a short name", short, got)
+	}
+	a, errA := os.Stat(got)
+	b, errB := os.Stat(dir)
+	if errA != nil || errB != nil || !os.SameFile(a, b) {
+		t.Errorf("LongPath(%q) = %q is not the same folder as %q", short, got, dir)
 	}
 }
 
