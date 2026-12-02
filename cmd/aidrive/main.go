@@ -31,6 +31,9 @@ Usage:
   aidrive quickstart                 first run: choose folders, scan, try a search
   aidrive find QUERY [flags]         search the index
   aidrive projects|project-of|recent|overview   the project map (same tools agents get)
+  aidrive learn enable|ingest|status|eval|disable   opt-in "used together" history
+  aidrive related PATH               files or folders related to PATH, with reasons
+  aidrive forget PATH | --all        delete access history
   aidrive setup claude-code|cursor|claude-desktop [--apply]   connect an AI agent
   aidrive doctor                     check the setup and say how to fix problems
   aidrive savings                    show how the tools have been used (not a savings claim)
@@ -61,6 +64,12 @@ func main() {
 		err = cmdFind(args)
 	case "projects", "recent", "overview", "project-of":
 		err = cmdProjects(cmd, args)
+	case "learn":
+		err = cmdLearn(args)
+	case "related":
+		err = cmdRelated(args)
+	case "forget":
+		err = cmdForget(args)
 	case "setup":
 		err = cmdSetup(args)
 	case "doctor":

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/divy042000/AI-Drive/internal/config"
+	"github.com/divy042000/AI-Drive/internal/learn"
 	"github.com/divy042000/AI-Drive/internal/mcpserver"
 	"github.com/divy042000/AI-Drive/internal/store"
 	"github.com/divy042000/AI-Drive/internal/version"
@@ -45,6 +46,12 @@ func main() {
 	opt := mcpserver.Options{Policy: mcpserver.NewPolicy(cfg, cwd)}
 	if os.Getenv("AIDRIVE_NO_USAGE_LOG") == "" {
 		opt.UsageLog = filepath.Join(config.DataDir(), "usage.jsonl")
+	}
+	if cfg.Learn { // the opt-in history; opened read-only, and only when the user turned it on
+		if h, err := learn.Open(config.HistoryPath(), true); err == nil {
+			opt.History = h
+			defer h.Close()
+		}
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

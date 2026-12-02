@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/divy042000/AI-Drive/internal/format"
+	"github.com/divy042000/AI-Drive/internal/learn"
 	"github.com/divy042000/AI-Drive/internal/projects"
 	"github.com/divy042000/AI-Drive/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -27,7 +28,8 @@ type ProjectsArgs struct {
 	IncludeNested bool   `json:"include_nested,omitempty" jsonschema:"also list projects nested inside others (shown automatically when you filter by type or language)"`
 	Limit         int    `json:"limit,omitempty" jsonschema:"maximum results (default 15, max 50)"`
 
-	policy *Policy
+	policy  *Policy
+	history *learn.DB
 }
 
 // ProjectOfArgs are the arguments of the project_of tool.
@@ -99,7 +101,7 @@ func addProjectTools(s *mcp.Server, st *store.Store, opt Options) {
 	ro := func(title string) *mcp.ToolAnnotations { return &mcp.ToolAnnotations{ReadOnlyHint: true, Title: title} }
 	mcp.AddTool(s, &mcp.Tool{Name: "projects", Description: projectsDescription, Annotations: ro("List projects")},
 		func(ctx context.Context, req *mcp.CallToolRequest, a ProjectsArgs) (*mcp.CallToolResult, any, error) {
-			a.policy = opt.Policy
+			a.policy, a.history = opt.Policy, opt.History
 			return opt.answer("projects", func() string { return Projects(st, cache, a, time.Now()) })
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "project_of", Description: projectOfDescription, Annotations: ro("Project of a path")},
@@ -220,6 +222,7 @@ func Projects(st *store.Store, cache *ProjectCache, a ProjectsArgs, now time.Tim
 	if len(live) == 0 {
 		return "No projects match. Try fewer filters. " + stamp(st, now)
 	}
+	live = reorderProjectsByUse(a.history, live, now)
 	limit := clampLimit(a.Limit)
 	var sb strings.Builder
 	shown := 0

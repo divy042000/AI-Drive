@@ -36,6 +36,10 @@ type Config struct {
 	// Scope is what agent queries may see: "roots" (default, the indexed folders), "project"
 	// (only the folder the agent was started in) or "machine" (everything in the index).
 	Scope string `toml:"scope"`
+	// Learn turns on the opt-in access history (which files you and your agents open together).
+	Learn bool `toml:"learn"`
+	// LearnDays is how long access history is kept; older entries are deleted. 0 means 90.
+	LearnDays int `toml:"learn_days"`
 }
 
 // Default returns the built-in configuration for this machine.
@@ -56,6 +60,7 @@ func Default() Config {
 		RescanHours:  6,
 		Workers:      8,
 		Scope:        "roots",
+		LearnDays:    90,
 	}
 }
 
@@ -77,6 +82,10 @@ func DataDir() string {
 func Path() string   { return filepath.Join(DataDir(), "config.toml") }
 func DBPath() string { return filepath.Join(DataDir(), "index.db") }
 func LogDir() string { return filepath.Join(DataDir(), "logs") }
+
+// HistoryPath is the opt-in access history; it is kept apart from the index so a rebuilt index keeps it
+// and "aidrive forget --all" can delete it as one file.
+func HistoryPath() string { return filepath.Join(DataDir(), "history.db") }
 
 // Load reads config.toml. Keys that are missing keep their default values.
 // A missing file is not an error: the defaults are returned.

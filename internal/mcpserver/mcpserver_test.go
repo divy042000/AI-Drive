@@ -130,7 +130,7 @@ func TestEndToEndOverMCP(t *testing.T) {
 			t.Errorf("tool %s description is %d characters; keep it short", tl.Name, len(tl.Description))
 		}
 	}
-	for _, want := range []string{"find", "projects", "project_of", "recent", "overview"} {
+	for _, want := range []string{"find", "projects", "project_of", "recent", "overview", "related"} {
 		if !names[want] {
 			t.Errorf("tool %s missing; have %v", want, names)
 		}

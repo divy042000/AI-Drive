@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/divy042000/AI-Drive/internal/config"
+	"github.com/divy042000/AI-Drive/internal/learn"
 	"github.com/divy042000/AI-Drive/internal/query"
 	"github.com/divy042000/AI-Drive/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -131,8 +132,9 @@ func (p *Policy) filterPage(pg query.Page) query.Page {
 
 // Options configure a server.
 type Options struct {
-	Policy   *Policy // nil allows everything
-	UsageLog string  // file that receives one JSON line per tool call (no queries, no paths); "" disables it
+	Policy   *Policy   // nil allows everything
+	UsageLog string    // file that receives one JSON line per tool call (no queries, no paths); "" disables it
+	History  *learn.DB // opt-in access history (read-only); nil when learning is off
 }
 
 // answer runs one tool, records its use and wraps the text as a tool result.

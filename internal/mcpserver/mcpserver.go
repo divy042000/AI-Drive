@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/divy042000/AI-Drive/internal/format"
+	"github.com/divy042000/AI-Drive/internal/learn"
 	"github.com/divy042000/AI-Drive/internal/query"
 	"github.com/divy042000/AI-Drive/internal/store"
 	"github.com/divy042000/AI-Drive/internal/version"
@@ -25,7 +26,8 @@ type FindArgs struct {
 	Limit  int    `json:"limit,omitempty" jsonschema:"maximum results (default 15, max 50)"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"the cursor printed under a previous answer, to get the next results"`
 
-	policy *Policy
+	policy  *Policy
+	history *learn.DB
 }
 
 // findDescription is deliberately short and plain: agents choose tools by it.
@@ -45,10 +47,11 @@ func NewWithOptions(st *store.Store, opt Options) *mcp.Server {
 		Description: findDescription,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, Title: "Find files and folders"},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, a FindArgs) (*mcp.CallToolResult, any, error) {
-		a.policy = opt.Policy
+		a.policy, a.history = opt.Policy, opt.History
 		return opt.answer("find", func() string { return Find(st, a, time.Now()) })
 	})
 	addProjectTools(s, st, opt)
+	addRelatedTool(s, st, opt)
 	return s
 }
 
@@ -92,6 +95,7 @@ func Find(st *store.Store, a FindArgs, now time.Time) string {
 		return "Search failed: " + err.Error()
 	}
 	page = a.policy.filterPage(page)
+	page = reorderByUse(a.history, page, a.Query, now)
 	text, next, more := format.Result(page, format.MaxChars)
 	var sb strings.Builder
 	sb.WriteString(text)

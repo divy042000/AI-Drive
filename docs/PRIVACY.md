@@ -49,3 +49,25 @@ their own file tools can still read your disk with those tools: AI-Drive limits 
 
 `aidrive uninstall --yes` removes the service and the data folder. `scripts\uninstall.ps1` also removes the
 programs and the start-at-sign-in shortcut. Your own files are never touched.
+
+## The "used together" history (off by default)
+
+`aidrive learn enable` turns on an optional history of which files you and your agents open in the same stretch
+of work. It powers the `related` tool and lets files you use often rise in `find` and `projects`.
+
+**What it reads, only when you run `aidrive learn ingest`:**
+
+- Claude Code session files in `%USERPROFILE%\.claude\projects`. For each tool call that names a file (Read, Edit,
+  Write), it keeps the file's **path and the time**. Message text and tool output are never kept.
+- Windows' Recent list in `%APPDATA%\Microsoft\Windows\Recent`. For each shortcut, it keeps the document it points
+  to and when.
+
+**What it stores:** one row per access (path, time, an anonymous session label, the source) in `history.db`,
+in the same data folder as the index. Nothing leaves the computer. Entries older than `learn_days` (default 90)
+are deleted at each ingest.
+
+**How to undo it:** `aidrive forget PATH` removes the history of a path and everything under it;
+`aidrive forget --all` deletes the history file; `aidrive learn disable` stops using it.
+
+**Agents:** `related`, and the ranking boost, read the history only while `learn = true` is set in `config.toml`.
+The deny, redact and scope rules apply to `related` exactly as to every other tool.

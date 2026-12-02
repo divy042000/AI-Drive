@@ -17,6 +17,7 @@ import (
 
 	"github.com/divy042000/AI-Drive/internal/config"
 	"github.com/divy042000/AI-Drive/internal/format"
+	"github.com/divy042000/AI-Drive/internal/learn"
 	"github.com/divy042000/AI-Drive/internal/service"
 	"github.com/divy042000/AI-Drive/internal/store"
 	"github.com/divy042000/AI-Drive/internal/winutil"
@@ -228,6 +229,15 @@ func cmdDoctor(args []string) error {
 		add("FAIL", "settings", err.Error(), "fix or delete "+config.Path())
 	} else {
 		add("OK", "settings", fmt.Sprintf("scope %q, %d deny and %d redact rules", cfg.Scope, len(cfg.DenyPaths), len(cfg.RedactPaths)), "")
+	}
+	if !cfg.Learn {
+		add("OK", "history", "off (optional): aidrive learn enable adds \"used together\" evidence", "")
+	} else if h, err := learn.Open(config.HistoryPath(), true); err != nil {
+		add("WARN", "history", "on, but nothing stored yet", "run: aidrive learn ingest")
+	} else {
+		a, _, e, _ := h.Count()
+		h.Close()
+		add("OK", "history", fmt.Sprintf("on: %d accesses in %d stretches of work", a, e), "")
 	}
 	fmt.Println("AI-Drive doctor")
 	bad := 0
