@@ -210,7 +210,7 @@ Machine: HP Pavilion 15, Ryzen 5 5500U, one NTFS drive (SSD), not elevated.
 
 | Step | Delivered | Gap |
 | --- | --- | --- |
-| 1.1 Setup | Go module, layout, MIT licence, `.gitignore`, CI workflow, version command | CI not yet run on GitHub |
+| 1.1 Setup | Go module, layout, MIT licence, `.gitignore`, CI workflow, version command | None (CI green) |
 | 1.2 Store | SQLite with WAL, trigram index, migrations, batched writes | Insert 64 s per 1M (target 60 s) |
 | 1.3 Scanner and config | All items | None |
 | 1.4 Search and CLI | All items | Short-word and filter-only searches are bounded, not exhaustive |

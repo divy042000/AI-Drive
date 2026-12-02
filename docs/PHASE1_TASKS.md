@@ -9,7 +9,7 @@ terminal or real hardware)  ·  [ ] not done
 ## 1.1 Project setup
 - [x] Go module, folder layout (`cmd/`, `internal/`, `tools/`, `benchmark/`, `docs/`, `scripts/`)
 - [x] MIT licence, `.gitignore`, README
-- [x] GitHub Actions workflow (vet, build, test, smoke test on Windows) — *written, not yet run on GitHub*
+- [x] GitHub Actions workflow (vet, build, test, smoke test on Windows) — runs green on GitHub (windows-latest)
 - [x] `aidrive version`
 
 ## 1.2 Index store
@@ -53,7 +53,8 @@ terminal or real hardware)  ·  [ ] not done
 
 ## 1.7 NTFS change journal and service
 - [x] Journal record parser with tests; position saved per drive; resume or rescan
-- [~] Reading the live journal, replay after a restart, reset detection (needs administrator):
+- [x] Reading the live journal (create, rename, delete), checked by CI on an administrator runner
+- [~] Replay after a restart and reset detection (needs administrator):
       run `scripts\verify-journal.ps1` in an administrator terminal
 - [~] Windows service install, uninstall, start, stop, restart on failure (needs administrator)
 - [ ] A separate fast first scan from the file table: **not built**. The directory walk already meets
