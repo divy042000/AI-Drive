@@ -21,7 +21,16 @@ jobs:
           go build -o bin/aidrive.exe ./cmd/aidrive
           go build -o bin/aidrive-mcp.exe ./cmd/aidrive-mcp
       - name: Test
-        run: go test ./... -count=1
+        shell: pwsh
+        run: |
+          go test ./... -count=1 -v 2>&1 | Tee-Object -FilePath test.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            # Surface the failing lines as annotations so they show on the run summary.
+            Select-String -Path test.log -Pattern '--- FAIL|^FAIL|panic:|_test.go:\d+' |
+              Select-Object -First 20 | ForEach-Object { Write-Host "::error::$($_.Line.Trim())" }
+          }
+          exit $code
       - name: Smoke test the command line
         shell: pwsh
         run: |
