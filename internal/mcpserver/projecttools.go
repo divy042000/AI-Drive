@@ -26,23 +26,31 @@ type ProjectsArgs struct {
 	SinceDays     int    `json:"since_days,omitempty" jsonschema:"only projects with activity in the last N days"`
 	IncludeNested bool   `json:"include_nested,omitempty" jsonschema:"also list projects nested inside others (shown automatically when you filter by type or language)"`
 	Limit         int    `json:"limit,omitempty" jsonschema:"maximum results (default 15, max 50)"`
+
+	policy *Policy
 }
 
 // ProjectOfArgs are the arguments of the project_of tool.
 type ProjectOfArgs struct {
 	Path string `json:"path" jsonschema:"absolute path of a file or folder"`
+
+	policy *Policy
 }
 
 // RecentArgs are the arguments of the recent tool.
 type RecentArgs struct {
 	Days  int `json:"days,omitempty" jsonschema:"look back this many days (default 14)"`
 	Limit int `json:"limit,omitempty" jsonschema:"maximum results (default 15, max 50)"`
+
+	policy *Policy
 }
 
 // OverviewArgs are the arguments of the overview tool.
 type OverviewArgs struct {
 	Path  string `json:"path" jsonschema:"absolute path of a folder or project"`
 	Depth int    `json:"depth,omitempty" jsonschema:"how many levels to show (default 1, max 3)"`
+
+	policy *Policy
 }
 
 const (
@@ -86,24 +94,28 @@ func textResult(s string) (*mcp.CallToolResult, any, error) {
 // NewProjectCache returns an empty cache for the project tools.
 func NewProjectCache() *ProjectCache { return &ProjectCache{} }
 
-func addProjectTools(s *mcp.Server, st *store.Store) {
+func addProjectTools(s *mcp.Server, st *store.Store, opt Options) {
 	cache := NewProjectCache()
 	ro := func(title string) *mcp.ToolAnnotations { return &mcp.ToolAnnotations{ReadOnlyHint: true, Title: title} }
 	mcp.AddTool(s, &mcp.Tool{Name: "projects", Description: projectsDescription, Annotations: ro("List projects")},
 		func(ctx context.Context, req *mcp.CallToolRequest, a ProjectsArgs) (*mcp.CallToolResult, any, error) {
-			return textResult(Projects(st, cache, a, time.Now()))
+			a.policy = opt.Policy
+			return opt.answer("projects", func() string { return Projects(st, cache, a, time.Now()) })
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "project_of", Description: projectOfDescription, Annotations: ro("Project of a path")},
 		func(ctx context.Context, req *mcp.CallToolRequest, a ProjectOfArgs) (*mcp.CallToolResult, any, error) {
-			return textResult(ProjectOf(st, cache, a, time.Now()))
+			a.policy = opt.Policy
+			return opt.answer("project_of", func() string { return ProjectOf(st, cache, a, time.Now()) })
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "recent", Description: recentDescription, Annotations: ro("Recent work")},
 		func(ctx context.Context, req *mcp.CallToolRequest, a RecentArgs) (*mcp.CallToolResult, any, error) {
-			return textResult(Recent(st, cache, a, time.Now()))
+			a.policy = opt.Policy
+			return opt.answer("recent", func() string { return Recent(st, cache, a, time.Now()) })
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "overview", Description: overviewDescription, Annotations: ro("Folder overview")},
 		func(ctx context.Context, req *mcp.CallToolRequest, a OverviewArgs) (*mcp.CallToolResult, any, error) {
-			return textResult(Overview(st, a, time.Now()))
+			a.policy = opt.Policy
+			return opt.answer("overview", func() string { return Overview(st, a, time.Now()) })
 		})
 }
 
@@ -144,18 +156,22 @@ func day(unix int64) string {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-func describe(p *projects.Project) string {
+func describe(p *projects.Project, pol *Policy) string {
 	var langs []string
 	for _, l := range p.Languages {
 		langs = append(langs, l.Name)
 	}
-	s := fmt.Sprintf("%s | %s", p.Path, strings.Join(p.Types, ","))
+	s := fmt.Sprintf("%s | %s", pol.Show(p.Path), strings.Join(p.Types, ","))
 	if len(langs) > 0 {
 		s += " | " + strings.Join(langs, ", ")
 	}
 	s += fmt.Sprintf(" | %d files, %s | active %s", p.Files, format.Size(p.Size), day(p.LastActivity))
 	if p.Parent != "" {
-		s += " | inside " + filepath.Base(p.Parent)
+		if pol.Redacts(p.Parent) {
+			s += " | inside " + Redacted
+		} else {
+			s += " | inside " + filepath.Base(p.Parent)
+		}
 	}
 	if len(p.Children) > 0 {
 		s += fmt.Sprintf(" | %d nested", len(p.Children))
@@ -197,7 +213,7 @@ func Projects(st *store.Store, cache *ProjectCache, a ProjectsArgs, now time.Tim
 			hidden++
 			continue
 		}
-		if exists(p.Path) {
+		if a.policy.Allows(p.Path) && exists(p.Path) {
 			live = append(live, p)
 		}
 	}
@@ -211,7 +227,7 @@ func Projects(st *store.Store, cache *ProjectCache, a ProjectsArgs, now time.Tim
 		if shown >= limit {
 			break
 		}
-		line := describe(p) + "\n"
+		line := describe(p, a.policy) + "\n"
 		if sb.Len()+len(line) > format.MaxChars {
 			break
 		}
@@ -238,20 +254,29 @@ func ProjectOf(st *store.Store, cache *ProjectCache, a ProjectOfArgs, now time.T
 		return msg
 	}
 	path := filepath.Clean(a.Path)
+	if !a.policy.Allows(path) {
+		return fmt.Sprintf("%s is outside what this agent may see (a privacy setting).", a.policy.Show(path))
+	}
 	if !exists(path) {
 		return fmt.Sprintf("%s does not exist (it may have been moved or deleted). %s", path, stamp(st, now))
 	}
 	p := projects.Of(ps, path)
+	if p != nil && !a.policy.Allows(p.Path) {
+		p = nil
+	}
 	if p == nil {
 		return fmt.Sprintf("%s is not inside any detected project (no .git, package.json, go.mod or similar above it). %s", path, stamp(st, now))
 	}
 	var sb strings.Builder
-	sb.WriteString(describe(p) + "\n")
-	if line := ReadmeExcerpt(p.Path); line != "" {
+	sb.WriteString(describe(p, a.policy) + "\n")
+	if line := ReadmeExcerpt(p.Path); line != "" && !a.policy.Redacts(p.Path) {
 		sb.WriteString("about: " + line + "\n")
 	}
 	for _, c := range p.Children {
-		fmt.Fprintf(&sb, "nested project: %s\n", c)
+		if !a.policy.Allows(c) {
+			continue
+		}
+		fmt.Fprintf(&sb, "nested project: %s\n", a.policy.Show(c))
 	}
 	sb.WriteString(stamp(st, now))
 	return sb.String()
@@ -275,10 +300,10 @@ func Recent(st *store.Store, cache *ProjectCache, a RecentArgs, now time.Time) s
 		if p.LastActivity < since || n >= limit {
 			break
 		}
-		if !exists(p.Path) {
+		if !a.policy.Allows(p.Path) || !exists(p.Path) {
 			continue
 		}
-		fmt.Fprintf(&sb, "project: %s\n", describe(p))
+		fmt.Fprintf(&sb, "project: %s\n", describe(p, a.policy))
 		n++
 	}
 	// Folders outside every project that changed recently.
@@ -291,10 +316,10 @@ func Recent(st *store.Store, cache *ProjectCache, a RecentArgs, now time.Time) s
 			if rows.Scan(&path, &mod) != nil {
 				continue
 			}
-			if projects.IgnoredPath(path) || projects.Of(ps, path) != nil || !exists(path) {
+			if projects.IgnoredPath(path) || !a.policy.Allows(path) || projects.Of(ps, path) != nil || !exists(path) {
 				continue
 			}
-			line := fmt.Sprintf("folder: %s | changed %s\n", path, day(mod))
+			line := fmt.Sprintf("folder: %s | changed %s\n", a.policy.Show(path), day(mod))
 			if sb.Len()+len(line) > format.MaxChars {
 				break
 			}
@@ -324,6 +349,9 @@ func Overview(st *store.Store, a OverviewArgs, now time.Time) string {
 		return "Give the absolute path of a folder or project."
 	}
 	dir := filepath.Clean(a.Path)
+	if !a.policy.Allows(dir) {
+		return fmt.Sprintf("%s is outside what this agent may see (a privacy setting).", a.policy.Show(dir))
+	}
 	fi, err := os.Stat(dir)
 	if err != nil || !fi.IsDir() {
 		return fmt.Sprintf("%s is not an existing folder. %s", dir, stamp(st, now))
@@ -351,7 +379,7 @@ func Overview(st *store.Store, a OverviewArgs, now time.Time) string {
 	var items []item
 	for rows.Next() {
 		var it item
-		if rows.Scan(&it.path, &it.name, &it.kind, &it.size, &it.mod, &it.depth) == nil && !projects.IgnoredPath(it.path) {
+		if rows.Scan(&it.path, &it.name, &it.kind, &it.size, &it.mod, &it.depth) == nil && !projects.IgnoredPath(it.path) && a.policy.Allows(it.path) {
 			items = append(items, it)
 		}
 	}
@@ -367,14 +395,17 @@ func Overview(st *store.Store, a OverviewArgs, now time.Time) string {
 		return strings.ToLower(a.path) < strings.ToLower(b.path)
 	})
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "%s\n", dir)
+	fmt.Fprintf(&sb, "%s\n", a.policy.Show(dir))
 	var keys []string
 	shown := 0
 	for _, it := range items {
-		if keyFiles[strings.ToLower(it.name)] {
+		if keyFiles[strings.ToLower(it.name)] && !a.policy.Redacts(it.path) {
 			keys = append(keys, strings.TrimPrefix(it.path, dir+`\`))
 		}
 		rel := strings.TrimPrefix(it.path, dir+`\`)
+		if a.policy.Redacts(it.path) {
+			rel = Redacted
+		}
 		var line string
 		if it.kind == store.KindDir {
 			var n int

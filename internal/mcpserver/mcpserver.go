@@ -24,6 +24,8 @@ type FindArgs struct {
 	Since  string `json:"since,omitempty" jsonschema:"only items modified since: '7d', '24h' or '2026-01-31'"`
 	Limit  int    `json:"limit,omitempty" jsonschema:"maximum results (default 15, max 50)"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"the cursor printed under a previous answer, to get the next results"`
+
+	policy *Policy
 }
 
 // findDescription is deliberately short and plain: agents choose tools by it.
@@ -32,18 +34,21 @@ const findDescription = `Find files or folders anywhere on this computer by name
 	`Matches parts of names, case-insensitive; with several words, all must appear. ` +
 	`Returns full paths with size and modified date, best matches first. Each path was checked to exist just now.`
 
-// New builds the MCP server around an open (read-only) index.
-func New(st *store.Store) *mcp.Server {
+// New builds the MCP server around an open (read-only) index, with no privacy limits.
+func New(st *store.Store) *mcp.Server { return NewWithOptions(st, Options{}) }
+
+// NewWithOptions builds the server with a privacy policy and optional usage log.
+func NewWithOptions(st *store.Store, opt Options) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "aidrive", Version: version.Version}, nil)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "find",
 		Description: findDescription,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, Title: "Find files and folders"},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, a FindArgs) (*mcp.CallToolResult, any, error) {
-		text := Find(st, a, time.Now())
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+		a.policy = opt.Policy
+		return opt.answer("find", func() string { return Find(st, a, time.Now()) })
 	})
-	addProjectTools(s, st)
+	addProjectTools(s, st, opt)
 	return s
 }
 
@@ -86,6 +91,7 @@ func Find(st *store.Store, a FindArgs, now time.Time) string {
 	if err != nil {
 		return "Search failed: " + err.Error()
 	}
+	page = a.policy.filterPage(page)
 	text, next, more := format.Result(page, format.MaxChars)
 	var sb strings.Builder
 	sb.WriteString(text)

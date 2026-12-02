@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 
 	"github.com/divy042000/AI-Drive/internal/config"
 	"github.com/divy042000/AI-Drive/internal/mcpserver"
@@ -33,9 +34,22 @@ func main() {
 	}
 	defer st.Close()
 
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "aidrive-mcp: settings ignored, using defaults:", err)
+	}
+	if v := os.Getenv("AIDRIVE_SCOPE"); v != "" {
+		cfg.Scope = v
+	}
+	cwd, _ := os.Getwd()
+	opt := mcpserver.Options{Policy: mcpserver.NewPolicy(cfg, cwd)}
+	if os.Getenv("AIDRIVE_NO_USAGE_LOG") == "" {
+		opt.UsageLog = filepath.Join(config.DataDir(), "usage.jsonl")
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := mcpserver.New(st).Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+	if err := mcpserver.NewWithOptions(st, opt).Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, "aidrive-mcp:", err)
 		os.Exit(1)
 	}

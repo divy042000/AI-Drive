@@ -49,6 +49,12 @@ claude mcp add aidrive -- "C:\full\path\to\bin\aidrive-mcp.exe"
 | --- | --- |
 | `aidrive scan [--root PATH]` | Scan now |
 | `aidrive find QUERY [--kind file\|dir] [--ext pdf] [--under FOLDER] [--since 7d] [--limit N]` | Search |
+| `aidrive quickstart` | First run: choose folders, scan, try a search |
+| `aidrive projects` / `project-of` / `recent` / `overview` | The project map (the same tools agents get) |
+| `aidrive setup claude-code|cursor|claude-desktop [--apply]` | Connect an AI agent |
+| `aidrive doctor` | Check the setup and print fixes |
+| `aidrive savings` | Show how the tools were used (usage, not a savings claim) |
+| `aidrive uninstall [--yes]` | Remove the service and the data folder |
 | `aidrive run` | Watch for changes and keep the index fresh |
 | `aidrive status` | Index size, freshness, last error |
 | `aidrive config [init\|path]` | Show or create the settings file |
@@ -92,3 +98,29 @@ index), `tools/sqlq` (read-only SQL against an index), `benchmark/` (agent token
 ## Licence
 
 MIT. See `LICENSE`.
+
+## What agents get
+
+Five read-only MCP tools: `find` (by name), `projects` (your code and document projects, by type or
+language), `project_of` (which project a path belongs to), `recent` (what you worked on lately) and
+`overview` (a folder's layout in one answer).
+
+## Privacy and control
+
+Deny lists, redact lists and a scope mode (`roots`, `project`, `machine`) are enforced inside every tool.
+No telemetry, no network access, no file contents stored. Details: [`docs/PRIVACY.md`](docs/PRIVACY.md).
+
+## Install
+
+```powershell
+.\scripts\install.ps1      # per-user, no administrator needed; starts at sign-in
+aidrive doctor             # checks everything and prints fixes
+```
+
+Releases (unsigned for now; verify the SHA-256 on the release page) are built by `.github/workflows/release.yml`.
+Problems: [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
+
+## Status
+
+Phases 1 to 3 are built (see `docs/PHASE1_TASKS.md`, `PHASE2_TASKS.md`, `PHASE3_TASKS.md`). The open question is
+whether it saves agents effort: the pilot benchmarks found no saving on name lookups.

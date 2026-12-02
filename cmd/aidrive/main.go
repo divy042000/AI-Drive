@@ -28,7 +28,13 @@ const usage = `aidrive - a map of your computer for AI agents
 
 Usage:
   aidrive scan [--root PATH ...]     scan the configured folders now
+  aidrive quickstart                 first run: choose folders, scan, try a search
   aidrive find QUERY [flags]         search the index
+  aidrive projects|project-of|recent|overview   the project map (same tools agents get)
+  aidrive setup claude-code|cursor|claude-desktop [--apply]   connect an AI agent
+  aidrive doctor                     check the setup and say how to fix problems
+  aidrive savings                    show how the tools have been used (not a savings claim)
+  aidrive uninstall [--yes] [--keep-data]   remove the service and the AI-Drive data folder
   aidrive status                     show index size, freshness and last error
   aidrive config [init|path]         show the settings, create the file, or print its path
   aidrive run                        keep the index fresh (watch for changes)
@@ -55,6 +61,16 @@ func main() {
 		err = cmdFind(args)
 	case "projects", "recent", "overview", "project-of":
 		err = cmdProjects(cmd, args)
+	case "setup":
+		err = cmdSetup(args)
+	case "doctor":
+		err = cmdDoctor(args)
+	case "savings":
+		err = cmdSavings(args)
+	case "uninstall":
+		err = cmdUninstall(args)
+	case "quickstart":
+		err = cmdQuickstart(args)
 	case "status":
 		err = cmdStatus(args)
 	case "config":

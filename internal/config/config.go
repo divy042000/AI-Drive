@@ -29,6 +29,13 @@ type Config struct {
 	RescanHours int `toml:"rescan_hours"`
 	// Workers is the number of parallel directory readers during a scan.
 	Workers int `toml:"workers"`
+	// DenyPaths are folders the agent can never see: they are removed from every answer.
+	DenyPaths []string `toml:"deny_paths"`
+	// RedactPaths are folders whose existence is shown to the agent but not their path or name.
+	RedactPaths []string `toml:"redact_paths"`
+	// Scope is what agent queries may see: "roots" (default, the indexed folders), "project"
+	// (only the folder the agent was started in) or "machine" (everything in the index).
+	Scope string `toml:"scope"`
 }
 
 // Default returns the built-in configuration for this machine.
@@ -48,6 +55,7 @@ func Default() Config {
 		ExcludeGlobs: []string{"*.tmp", "~$*", "thumbs.db", "desktop.ini"},
 		RescanHours:  6,
 		Workers:      8,
+		Scope:        "roots",
 	}
 }
 
