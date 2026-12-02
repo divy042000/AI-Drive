@@ -44,7 +44,7 @@ func KindName(k int) string {
 	return "file"
 }
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 var migrations = []string{
 	// version 1
@@ -81,6 +81,9 @@ var migrations = []string{
 		INSERT INTO node_fts(node_fts, rowid, name) VALUES ('delete', old.id, old.name);
 		INSERT INTO node_fts(rowid, name) VALUES (new.id, new.name);
 	END;`,
+	// version 2: filter-only searches (an extension, a date, a kind) no longer have to read every row.
+	`CREATE INDEX node_ext_modified ON node(ext, modified);
+	CREATE INDEX node_modified ON node(modified);`,
 }
 
 // Store is an open index database.

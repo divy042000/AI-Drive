@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
 )
@@ -149,5 +150,32 @@ func TestFTSStaysInSync(t *testing.T) {
 	s.DeleteTree(`C:\x`)
 	if count("quarterly") != 0 {
 		t.Error("search index still has a deleted file")
+	}
+}
+
+func TestUpgradeFromSchema1AddsIndexes(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "index.db")
+	raw, err := sql.Open("sqlite", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec(migrations[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec(`INSERT INTO meta(key,value) VALUES('schema_version','1')`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	s, err := Open(p, false) // must apply migration 2 and keep working
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var n int
+	if err := s.DB.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('node_ext_modified','node_modified')`).Scan(&n); err != nil || n != 2 {
+		t.Errorf("indexes after upgrade = %d (err %v), want 2", n, err)
+	}
+	if v := s.GetMeta("schema_version"); v != "2" {
+		t.Errorf("schema_version = %q", v)
 	}
 }

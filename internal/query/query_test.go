@@ -3,6 +3,7 @@ package query
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -258,3 +259,42 @@ func TestEmptyQueryReturnsNothingBroken(t *testing.T) {
 		t.Errorf("empty query: %v", err)
 	}
 }
+
+// A search with only filters must see the oldest entries too, not just the newest ones.
+func TestFilterOnlySearchFindsOldestEntries(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "i.db"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Now()
+	old := now.AddDate(-3, 0, 0).Unix()
+	w := st.NewWriter()
+	put := func(path, ext string, mod int64) {
+		w.Upsert(store.Node{Path: path, Name: filepath.Base(path), Ext: ext, Size: 1, Modified: mod, Depth: store.Depth(path), Gen: 1})
+	}
+	put(`C:\old\budget.xlsx`, "xlsx", old) // inserted first, so it has the lowest id
+	for i := 0; i < 3000; i++ {
+		put(`C:\new\file`+strconvI(i)+`.txt`, "txt", now.Unix())
+	}
+	w.Close()
+
+	page, err := Find(st.DB, Query{Ext: "xlsx", NoCheck: true, Limit: 5}, now)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Name != "budget.xlsx" {
+		t.Fatalf("ext-only: %v %+v", err, names(page))
+	}
+	page, _ = Find(st.DB, Query{Under: `C:\old`, NoCheck: true, Limit: 5}, now)
+	if len(page.Items) != 1 {
+		t.Errorf("under-only: %v", names(page))
+	}
+	page, _ = Find(st.DB, Query{Text: "xl", NoCheck: true, Limit: 5}, now) // a short word has no trigram
+	if len(page.Items) != 1 {
+		t.Errorf("short word: %v", names(page))
+	}
+	page, _ = Find(st.DB, Query{Ext: "xlsx", ModifiedAfter: now.AddDate(-1, 0, 0).Unix(), NoCheck: true}, now)
+	if len(page.Items) != 0 {
+		t.Errorf("a date filter must still exclude old files: %v", names(page))
+	}
+}
+
+func strconvI(i int) string { return strconv.Itoa(i) }

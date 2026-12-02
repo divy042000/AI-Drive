@@ -38,9 +38,6 @@ const (
 	// more names than this is ranked among its most recently added matches;
 	// rarer words are always ranked in full.
 	maxCandidates = 4000
-	// scanWindow bounds queries that have no word of three or more letters to
-	// use the name index with: they look at the newest entries only.
-	scanWindow = 200000
 )
 
 // Find runs a search. Results whose path no longer exists on disk are dropped
@@ -148,10 +145,10 @@ func run(db *sql.DB, q Query, tokens []string, anyWord bool, now time.Time) (Pag
 		inner += ` ORDER BY node_fts.rowid DESC LIMIT ` + add("cand", maxCandidates)
 		where = append(where, `n.id IN (`+inner+`)`)
 	} else {
+		// Filter-only or short-word search: no name index applies, so the filters are checked on
+		// every row. That is exhaustive (an old file is never missed) and takes tens of milliseconds
+		// per hundred thousand entries.
 		where = conds("n")
-		if len(where) > 0 { // text-less or short-word search: look at the newest entries
-			where = append(where, `n.id > (SELECT COALESCE(MAX(id),0) FROM node) - `+add("window", scanWindow))
-		}
 	}
 
 	full := strings.TrimSpace(q.Text)

@@ -196,7 +196,7 @@ Machine: HP Pavilion 15, Ryzen 5 5500U, one NTFS drive (SSD), not elevated.
 1. **Windows and NTFS only.** Built with Windows APIs throughout.
 2. **Very common words** are ranked among their 4,000 newest matches; an old exact match may not
    appear until more words or a filter narrow the search.
-3. **Searches with only words under 3 letters, or only filters,** look at the newest 200,000 entries.
+3. **Searches with only words under 3 letters** read every row (about 100 ms per 100,000 entries). Searches with only filters (extension, date, kind, folder) are exhaustive too, and use indexes on extension and date (schema v2) so they take a few milliseconds.
 4. **Names only.** It cannot find a file by what is written inside it.
 5. **Journal mode, the Windows service, battery behaviour and sleep/resume are written but unverified.**
 6. **Index format changes during Phase 1 required a rebuild;** a schema upgrade path exists
@@ -213,7 +213,7 @@ Machine: HP Pavilion 15, Ryzen 5 5500U, one NTFS drive (SSD), not elevated.
 | 1.1 Setup | Go module, layout, MIT licence, `.gitignore`, CI workflow, version command | None (CI green) |
 | 1.2 Store | SQLite with WAL, trigram index, migrations, batched writes | Insert 64 s per 1M (target 60 s) |
 | 1.3 Scanner and config | All items | None |
-| 1.4 Search and CLI | All items | Short-word and filter-only searches are bounded, not exhaustive |
+| 1.4 Search and CLI | All items | Short-word searches scan every row (slower, never wrong); filter-only searches were limited to the newest 200,000 entries until schema v2, which fixed it |
 | 1.5 MCP `find` | All items; a real Claude Code session used it | Agents do not choose it unprompted (section 11) |
 | Phase 0 checkpoint | Harness and a 30-run pilot | See section 11 |
 | 1.6 Live updates | All items | Battery and sleep not verified |
