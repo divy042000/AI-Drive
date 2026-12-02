@@ -46,3 +46,26 @@ func IsAdmin() bool {
 	member, err := windows.Token(0).IsMember(sid)
 	return err == nil && member
 }
+
+// LongPath expands 8.3 short names (for example C:\Users\RUNNER~1) to the long
+// form that the NTFS change journal and the file system report. It returns the
+// path unchanged when it cannot be expanded (for example when it does not exist).
+func LongPath(p string) string {
+	in, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		return p
+	}
+	buf := make([]uint16, 512)
+	n, err := windows.GetLongPathName(in, &buf[0], uint32(len(buf)))
+	if err != nil || n == 0 {
+		return p
+	}
+	if int(n) > len(buf) {
+		buf = make([]uint16, n)
+		n, err = windows.GetLongPathName(in, &buf[0], uint32(len(buf)))
+		if err != nil || n == 0 || int(n) > len(buf) {
+			return p
+		}
+	}
+	return windows.UTF16ToString(buf[:n])
+}

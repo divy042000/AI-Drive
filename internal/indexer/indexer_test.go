@@ -11,6 +11,7 @@ import (
 
 	"github.com/divy042000/AI-Drive/internal/config"
 	"github.com/divy042000/AI-Drive/internal/store"
+	"github.com/divy042000/AI-Drive/internal/winutil"
 )
 
 func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -31,7 +32,7 @@ func newIndexer(t *testing.T) (*Indexer, string) {
 		ExcludeGlobs:   []string{"*.tmp"},
 		Workers:        2,
 	}
-	return New(st, cfg, quietLog()), root
+	return New(st, cfg, quietLog()), winutil.LongPath(root)
 }
 
 func write(t *testing.T, p, s string) {

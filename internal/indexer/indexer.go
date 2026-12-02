@@ -17,6 +17,7 @@ import (
 	"github.com/divy042000/AI-Drive/internal/config"
 	"github.com/divy042000/AI-Drive/internal/scanner"
 	"github.com/divy042000/AI-Drive/internal/store"
+	"github.com/divy042000/AI-Drive/internal/winutil"
 )
 
 // Indexer owns the store and applies scans and change events to it.
@@ -44,6 +45,12 @@ func New(st *store.Store, cfg config.Config, log *slog.Logger) *Indexer {
 
 // SetConfig swaps in a new configuration (rules apply to the next scan or event).
 func (ix *Indexer) SetConfig(cfg config.Config) {
+	// The change journal reports long paths, so roots given as 8.3 short names
+	// (C:\Users\RUNNER~1) must be expanded or every event looks outside them.
+	cfg.Roots = append([]string(nil), cfg.Roots...)
+	for i, r := range cfg.Roots {
+		cfg.Roots[i] = winutil.LongPath(r)
+	}
 	ix.mu.Lock()
 	ix.cfg = cfg
 	ix.m = cfg.Matcher()
